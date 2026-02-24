@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>视力模拟预览器</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gray-100 flex items-top justify-center p-4">
+  <div class="w-full max-w-5xl bg-white shadow-xl rounded-2xl p-6 md:p-8 space-y-6">
+    <!-- 标题 -->
+    <div class="text-center space-y-2">
+      <h2 class="text-2xl md:text-3xl font-semibold text-gray-900">视力模拟器</h2>
+      <p class="text-sm text-gray-500">根据验光参数，实时预览你看到的画面</p>
+    </div>
+
+    <!-- 隐藏的文件选择（仍可通过点击图片上传） -->
+    <input type="file" id="fileInput" accept="image/*" class="hidden" />
+
+    <!-- 主内容区域：图片 + 设置面板 -->
+    <div class="mt-4 md:mt-6 flex flex-col md:flex-row gap-6 items-stretch">
+      <!-- 图片预览区 -->
+      <div class="flex-1 space-y-4">
+        <div
+          id="imageContainer"
+          class="relative bg-gray-100 rounded-xl overflow-hidden cursor-pointer border border-gray-200"
+          title="点击图片也可以上传新图片"
+        >
+          <canvas id="previewCanvas" class="w-full h-auto block"></canvas>
+
+          <!-- Loading 遮罩 -->
+          <div
+            id="loadingOverlay"
+            class="absolute inset-0 bg-white/70 flex items-center justify-center gap-3 text-gray-700 text-sm font-medium hidden"
+          >
+            <svg class="animate-spin h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none"
+                 viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span>正在计算视觉效果...</span>
+          </div>
+        </div>
+
+        <!-- 下载图片按钮 -->
+        <div class="flex justify-center">
+          <button
+            id="downloadButton"
+            class="px-5 py-2.5 rounded-full bg-emerald-500 text-white text-sm font-medium shadow hover:bg-emerald-600 active:bg-emerald-700 transition focus:outline-none focus:ring-2 focus:ring-emerald-400"
+          >
+            下载图片
+          </button>
+        </div>
+      </div>
+
+      <!-- 参数设置面板 -->
+      <div class="md:w-80 lg:w-96">
+        <!-- 移动端：浮动设置按钮 -->
+        <button
+          id="settingsToggle"
+          class="md:hidden fixed bottom-6 right-6 z-30 px-4 py-2.5 rounded-full bg-slate-900 text-white text-sm font-medium shadow-lg shadow-slate-900/40 flex items-center gap-2"
+        >
+          参数设置
+        </button>
+
+        <!-- 移动端：遮罩层 -->
+        <div
+          id="settingsBackdrop"
+          class="fixed inset-0 bg-black/40 z-20 hidden md:hidden"
+        ></div>
+
+        <!-- 通用设置面板：桌面端右侧常显，移动端底部上拉弹窗 -->
+        <div
+          id="settingsPanel"
+          class="fixed inset-x-0 bottom-0 z-30 max-h-[75vh] w-full bg-white shadow-2xl transform translate-y-full transition-transform duration-300 ease-out 
+          md:static md:h-auto md:w-full md:max-h-none md:translate-y-0 md:shadow-none md:rounded-xl 
+          flex flex-col"
+        >
+          <!-- 移动端面板头部 -->
+          <div class="px-4 pt-4 pb-3 border-b border-gray-100 flex items-center justify-between md:hidden">
+            <span class="text-sm font-semibold text-gray-800">参数设置</span>
+            <button
+              id="settingsClose"
+              class="text-xs font-bold text-red-500 px-2 py-1 rounded-full hover:bg-gray-100"
+            >
+              X
+            </button>
+          </div>
+
+          <div class="p-4 space-y-4 overflow-y-auto md:overflow-visible">
+            <!-- 控件区 -->
+            <div class="space-y-4">
+              <!-- SPH -->
+              <div class="rounded-xl border border-gray-200 p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-semibold text-gray-800">球镜（SPH）</span>
+                  <span id="sphStatus" class="text-xs text-gray-500">正常视力</span>
+                </div>
+                <input
+                  id="sphRange"
+                  type="range"
+                  min="-2000"
+                  max="2000"
+                  step="25"
+                  value="0"
+                  class="w-full accent-blue-600"
+                />
+                <div class="flex items-baseline justify-between text-sm">
+                  <span><span id="sphD">0.00</span> D</span>
+                  <span class="text-xs text-gray-400">范围：-2000 ～ 2000 度</span>
+                </div>
+              </div>
+
+              <!-- CYL -->
+              <div class="rounded-xl border border-gray-200 p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-semibold text-gray-800">柱镜（CYL）</span>
+                  <span id="cylStatus" class="text-xs text-gray-500">无散光</span>
+                </div>
+                <input
+                  id="cylRange"
+                  type="range"
+                  min="-500"
+                  max="0"
+                  step="25"
+                  value="0"
+                  class="w-full accent-blue-600"
+                />
+                <div class="flex items-baseline justify-between text-sm">
+                  <span><span id="cylD">0.00</span> D</span>
+                  <span class="text-xs text-gray-400">范围：-500 ～ 0 度</span>
+                </div>
+              </div>
+
+              <!-- AXS -->
+              <div class="rounded-xl border border-gray-200 p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-semibold text-gray-800">轴位（AXS）</span>
+                  <span id="axisStatus" class="text-xs text-gray-500">轴位 0°</span>
+                </div>
+                <input
+                  id="axisRange"
+                  type="range"
+                  min="0"
+                  max="360"
+                  step="5"
+                  value="0"
+                  class="w-full accent-blue-600"
+                />
+                <div class="flex items-baseline justify-between text-sm">
+                  <span><span id="axisDeg">0</span>°</span>
+                  <span class="text-xs text-gray-400">范围：0° ～ 360°</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 重置按钮 -->
+            <div class="pt-1 flex justify-center">
+              <button
+                id="resetButton"
+                class="px-6 py-2.5 rounded-full bg-red-500 text-white text-sm font-medium hover:bg-red-600 active:bg-red-700 transition focus:outline-none focus:ring-2 focus:ring-red-400 w-full md:w-auto"
+              >
+                重置所有参数
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ------- 基本元素 -------
+    const fileInput = document.getElementById('fileInput');
+    const imageContainer = document.getElementById('imageContainer');
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+
+    const sphRange = document.getElementById('sphRange');
+    const cylRange = document.getElementById('cylRange');
+    const axisRange = document.getElementById('axisRange');
+
+    const sphDText = document.getElementById('sphD');
+    const cylDText = document.getElementById('cylD');
+    const axisDegText = document.getElementById('axisDeg');
+
+    const sphStatus = document.getElementById('sphStatus');
+    const cylStatus = document.getElementById('cylStatus');
+    const axisStatus = document.getElementById('axisStatus');
+    
+    const resetButton = document.getElementById('resetButton');
+
+    // 设置面板相关元素
+    const settingsToggle = document.getElementById('settingsToggle');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const settingsBackdrop = document.getElementById('settingsBackdrop');
+    const settingsClose = document.getElementById('settingsClose');
+
+    // ------- 图像状态 -------
+    const originalImage = new Image();
+    originalImage.crossOrigin = 'anonymous';
+    // 默认图片（可替换为本地路径）
+    originalImage.src = 'https://images.pexels.com/photos/417173/pexels-photo-417173.jpeg?auto=compress&cs=tinysrgb&w=1200';
+
+    let imageLoaded = false;
+    let processingTimer = null;
+
+    originalImage.onload = function () {
+      imageLoaded = true;
+      fitCanvasToContainer();
+      renderWithCurrentParams(true);
+    };
+    
+    // 打开 / 关闭移动端设置面板
+    function openSettingsPanel() {
+      if (!settingsPanel) return;
+      settingsPanel.classList.remove('translate-y-full');
+      if (settingsBackdrop) {
+        settingsBackdrop.classList.remove('hidden');
+      }
+      // 仅在小屏时锁定滚动
+      if (window.innerWidth < 768) {
+        document.body.classList.add('overflow-hidden');
+      }
+    }
+
+    function closeSettingsPanel() {
+      if (!settingsPanel) return;
+      settingsPanel.classList.add('translate-y-full');
+      if (settingsBackdrop) {
+        settingsBackdrop.classList.add('hidden');
+      }
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    window.addEventListener('resize', () => {
+      if (imageLoaded) {
+        fitCanvasToContainer();
+        renderWithCurrentParams(false); // 仅重绘，不需要 loading
+      }
+
+      // 切到桌面端时，保证面板可见且不锁滚动
+      if (window.innerWidth >= 768) {
+        if (settingsBackdrop) {
+          settingsBackdrop.classList.add('hidden');
+        }
+        document.body.classList.remove('overflow-hidden');
+      }
+    });
+
+    function fitCanvasToContainer() {
+      const rect = imageContainer.getBoundingClientRect();
+      const maxWidth = rect.width;
+      const scale = Math.min(maxWidth / originalImage.width, 1);
+      canvas.width = originalImage.width * scale;
+      canvas.height = originalImage.height * scale;
+      canvas.style.width = '100%';
+      canvas.style.height = 'auto';
+    }
+
+    // ------- 上传图片 -------
+    imageContainer.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        originalImage.onload = function () {
+          imageLoaded = true;
+          fitCanvasToContainer();
+          renderWithCurrentParams(true);
+        };
+        originalImage.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // ------- 下载图片 -------
+    const downloadButton = document.getElementById('downloadButton');
+    if (downloadButton) {
+      downloadButton.addEventListener('click', () => {
+        if (!imageLoaded) return;
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = 'vision-simulator.png';
+        link.click();
+      });
+    }
+
+    // ------- 设置面板事件 -------
+    if (settingsToggle) {
+      settingsToggle.addEventListener('click', openSettingsPanel);
+    }
+    if (settingsBackdrop) {
+      settingsBackdrop.addEventListener('click', closeSettingsPanel);
+    }
+    if (settingsClose) {
+      settingsClose.addEventListener('click', closeSettingsPanel);
+    }
+
+    // ------- 参数显示 -------
+    function updateParamTexts() {
+      const sphVal = parseInt(sphRange.value, 10);
+      const cylVal = parseInt(cylRange.value, 10);
+      const axisVal = parseInt(axisRange.value, 10);
+
+      const sphD = (sphVal / 100).toFixed(2);
+      const cylD = (cylVal / 100).toFixed(2);
+
+      sphDText.textContent = sphD;
+      cylDText.textContent = cylD;
+      axisDegText.textContent = axisVal;
+
+      // 状态文字
+      if (sphVal === 0) {
+        sphStatus.textContent = '正常视力';
+      } else if (sphVal < -600) {
+        sphStatus.textContent = `高度近视 ${Math.abs(sphVal)} 度`;
+      } else if (sphVal < 0) {
+        sphStatus.textContent = `近视 ${Math.abs(sphVal)} 度`;
+      } else {
+        sphStatus.textContent = `远视 ${Math.abs(sphVal)} 度`;
+      }
+
+      if (cylVal === 0) {
+        cylStatus.textContent = '无散光';
+      } else {
+        cylStatus.textContent = `散光 ${Math.abs(cylVal)} 度`;
+      }
+
+      axisStatus.textContent = `轴位 ${axisVal}°`;
+    }
+
+    // ------- Loading 控制 -------
+    function showLoading() {
+      loadingOverlay.classList.remove('hidden');
+    }
+    function hideLoading() {
+      loadingOverlay.classList.add('hidden');
+    }
+
+    // ------- 渲染逻辑 -------
+    function renderWithCurrentParams(showLoader) {
+      if (!imageLoaded) return;
+
+      if (showLoader) showLoading();
+      if (processingTimer) clearTimeout(processingTimer);
+
+      // 简单防抖：参数变化后 120ms 再真正计算
+      processingTimer = setTimeout(() => {
+        const sphVal = parseInt(sphRange.value, 10);
+        const cylVal = parseInt(cylRange.value, 10);
+        const axisVal = parseInt(axisRange.value, 10);
+
+        const sphD = sphVal / 100; // 球镜 D
+        const cylD = cylVal / 100; // 柱镜 D
+        const axisRad = (axisVal * Math.PI) / 180;
+
+        // 近视/远视：基础模糊半径
+        const baseBlur = Math.min(Math.abs(sphD) * 1.4, 8); // px
+
+        // 散光：额外的各向异性模糊半径
+        const cylBlur = Math.min(Math.abs(cylD) * 2.0, 10); // px
+
+        // 将散光分解到水平和垂直半径（非常粗略的模拟）
+        const extraX = cylBlur * Math.abs(Math.cos(axisRad));
+        const extraY = cylBlur * Math.abs(Math.sin(axisRad));
+
+        const radiusX = Math.round(baseBlur + extraX);
+        const radiusY = Math.round(baseBlur + extraY);
+
+        // 至少做一点模糊，避免 0 半径时不计算
+        const rx = Math.max(radiusX, baseBlur > 0 ? 1 : 0);
+        const ry = Math.max(radiusY, baseBlur > 0 ? 1 : 0);
+
+        // 绘制原图到 canvas
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(originalImage, 0, 0, canvas.width, canvas.height);
+
+        if (rx === 0 && ry === 0) {
+          // 无需模糊
+          hideLoading();
+          return;
+        }
+
+        // 获取像素并做简单盒式模糊（先水平后垂直）
+        const w = canvas.width;
+        const h = canvas.height;
+        const srcData = ctx.getImageData(0, 0, w, h);
+        const tmpData = new ImageData(new Uint8ClampedArray(srcData.data), w, h);
+        const outData = new ImageData(w, h);
+
+        if (rx > 0) {
+          boxBlurHorizontal(srcData, tmpData, w, h, rx);
+        } else {
+          tmpData.data.set(srcData.data);
+        }
+        if (ry > 0) {
+          boxBlurVertical(tmpData, outData, w, h, ry);
+        } else {
+          outData.data.set(tmpData.data);
+        }
+
+        ctx.putImageData(outData, 0, 0);
+        hideLoading();
+      }, showLoader ? 120 : 0);
+    }
+
+    // 简单盒式模糊：水平方向
+    function boxBlurHorizontal(src, dst, w, h, radius) {
+      const srcData = src.data;
+      const dstData = dst.data;
+      const windowSize = radius * 2 + 1;
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let r = 0, g = 0, b = 0, a = 0, count = 0;
+
+          for (let dx = -radius; dx <= radius; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= w) continue;
+            const idx = (y * w + xx) * 4;
+            r += srcData[idx];
+            g += srcData[idx + 1];
+            b += srcData[idx + 2];
+            a += srcData[idx + 3];
+            count++;
+          }
+
+          const i = (y * w + x) * 4;
+          dstData[i] = r / count;
+          dstData[i + 1] = g / count;
+          dstData[i + 2] = b / count;
+          dstData[i + 3] = a / count;
+        }
+      }
+    }
+
+    // 简单盒式模糊：垂直方向
+    function boxBlurVertical(src, dst, w, h, radius) {
+      const srcData = src.data;
+      const dstData = dst.data;
+      const windowSize = radius * 2 + 1;
+
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) {
+          let r = 0, g = 0, b = 0, a = 0, count = 0;
+
+          for (let dy = -radius; dy <= radius; dy++) {
+            const yy = y + dy;
+            if (yy < 0 || yy >= h) continue;
+            const idx = (yy * w + x) * 4;
+            r += srcData[idx];
+            g += srcData[idx + 1];
+            b += srcData[idx + 2];
+            a += srcData[idx + 3];
+            count++;
+          }
+
+          const i = (y * w + x) * 4;
+          dstData[i] = r / count;
+          dstData[i + 1] = g / count;
+          dstData[i + 2] = b / count;
+          dstData[i + 3] = a / count;
+        }
+      }
+    }
+
+    // ------- 事件绑定 -------
+    function onParamsChange() {
+      updateParamTexts();
+      renderWithCurrentParams(true);
+    }
+
+    sphRange.addEventListener('input', onParamsChange);
+    cylRange.addEventListener('input', onParamsChange);
+    axisRange.addEventListener('input', onParamsChange);
+
+    resetButton.addEventListener('click', () => {
+      sphRange.value = '0';
+      cylRange.value = '0';
+      axisRange.value = '0';
+      updateParamTexts();
+      renderWithCurrentParams(true);
+    });
+
+    // 初始化文本
+    updateParamTexts();
+  </script>
+</body>
+</html>
